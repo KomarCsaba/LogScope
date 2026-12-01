@@ -51,6 +51,8 @@ Rankings show up to `--top` rows per section. Equal counts are ordered by label.
 
 ## Implementation
 
+To follow one request through the code, start with the first `/login` entry in the sample. `parse_line` converts its `01:00:00 +0100` timestamp to midnight UTC. `ingest` counts the 401 response for both the client and the URL. When `report` runs, `activity_report` groups that entry with the next two login attempts. `render` displays the resulting counts.
+
 - `bin/logscope` validates arguments, streams input, applies output options, and coordinates the modules.
 - `Parser.pm` validates each entry and uses its numeric time-zone offset to compute the request instant.
 - `Analyzer.pm` keeps fixed-size summary and hourly counters in Perl. Prepared SQLite statements maintain per-IP, per-target, and per-IP-per-second counts in a temporary directory.

@@ -3,11 +3,11 @@ use v5.20;
 use warnings;
 use FindBin;
 use lib "$FindBin::Bin/../lib";
-use Getopt::Long qw(GetOptions :config no_auto_abbrev no_ignore_case);
-use Fcntl qw(O_WRONLY O_CREAT O_EXCL);
-use File::Glob qw(bsd_glob GLOB_NOSORT);
-use Encode qw(decode FB_DEFAULT);
-use Time::HiRes qw(time);
+use Getopt::Long     qw(GetOptions :config no_auto_abbrev no_ignore_case);
+use Fcntl            qw(O_WRONLY O_CREAT O_EXCL);
+use File::Glob       qw(bsd_glob GLOB_NOSORT);
+use Encode           qw(decode FB_DEFAULT);
+use Time::HiRes      qw(time);
 use LogScope::Parser qw(valid_date);
 use LogScope::Analyzer;
 use LogScope::Reporter qw(render);
@@ -34,24 +34,35 @@ Usage: perl bin/logscope --input FILE [MORE_FILES] [options]
   --version                   Show version
 HELP
 
-my (@inputs, %opts, $output, $progress, $follow, $help, $version, $interval);
+my ( @inputs, %opts, $output, $progress, $follow, $help, $version, $interval );
 my $format = 'text';
 GetOptions(
-    'input=s@'=>\@inputs, 'from=s'=>\$opts{from}, 'to=s'=>\$opts{to},
-    'method=s'=>\$opts{method}, 'top=i'=>\$opts{top},
-    'request-threshold=i'=>\$opts{requests}, 'auth-threshold=i'=>\$opts{auth},
-    'burst-threshold=i'=>\$opts{burst}, 'window=i'=>\$opts{window},
-    'format=s'=>\$format, 'output=s'=>\$output, 'progress'=>\$progress,
-    'follow'=>\$follow, 'interval=i'=>\$interval, 'help'=>\$help, 'version'=>\$version,
+    'input=s@'            => \@inputs,
+    'from=s'              => \$opts{from},
+    'to=s'                => \$opts{to},
+    'method=s'            => \$opts{method},
+    'top=i'               => \$opts{top},
+    'request-threshold=i' => \$opts{requests},
+    'auth-threshold=i'    => \$opts{auth},
+    'burst-threshold=i'   => \$opts{burst},
+    'window=i'            => \$opts{window},
+    'format=s'            => \$format,
+    'output=s'            => \$output,
+    'progress'            => \$progress,
+    'follow'              => \$follow,
+    'interval=i'          => \$interval,
+    'help'                => \$help,
+    'version'             => \$version,
 ) or die $usage;
-if ($help) { print $usage; exit }
+if ($help)    { print $usage;           exit }
 if ($version) { print "LogScope 1.0\n"; exit }
-delete @opts{grep { !defined $opts{$_} } keys %opts};
+delete @opts{ grep { !defined $opts{$_} } keys %opts };
 push @inputs, @ARGV;
-die $usage unless @inputs;
+die $usage                       unless @inputs;
 die "Unknown format '$format'\n" unless $format =~ /\A(?:text|json|csv)\z/;
+
 for (qw(from to)) {
-    die "--$_ expects a valid YYYY-MM-DD date\n" if defined $opts{$_} && !valid_date($opts{$_});
+    die "--$_ expects a valid YYYY-MM-DD date\n" if defined $opts{$_} && !valid_date( $opts{$_} );
 }
 die "--to precedes --from\n" if $opts{from} && $opts{to} && $opts{from} gt $opts{to};
 for (qw(top requests auth burst window)) {
@@ -62,57 +73,66 @@ $interval //= 5;
 die "--interval must be positive\n" unless $interval > 0;
 my @paths;
 for my $pattern (@inputs) {
-    if ($pattern eq '-' || -e $pattern) { push @paths, $pattern; next }
-    my @matches = sort(bsd_glob($pattern, GLOB_NOSORT));
+    if ( $pattern eq '-' || -e $pattern ) { push @paths, $pattern; next }
+    my @matches = sort( bsd_glob( $pattern, GLOB_NOSORT ) );
     die "No input matches '$pattern'\n" unless @matches;
     push @paths, @matches;
 }
 die "Standard input supplied twice\n" if 1 < grep { $_ eq '-' } @paths;
 for (@paths) { die "Expected a regular file: $_\n" unless $_ eq '-' || -f $_ }
 die "--follow requires one regular file and text output to stdout\n"
-    if $follow && (@paths != 1 || $paths[0] eq '-' || defined $output || $format ne 'text');
+    if $follow && ( @paths != 1 || $paths[0] eq '-' || defined $output || $format ne 'text' );
 
-my $started = time;
+my $started  = time;
 my $analyzer = LogScope::Analyzer->new(%opts);
-my $lines = 0;
-my $ingest = sub {
-    $analyzer->ingest(decode('UTF-8', $_[0], FB_DEFAULT));
+my $lines    = 0;
+my $ingest   = sub {
+    $analyzer->ingest( decode( 'UTF-8', $_[0], FB_DEFAULT ) );
     ++$lines;
     warn "Processed $lines lines\n" if $progress && $lines % 10000 == 0;
 };
 my $snapshot = sub {
     my $report = $analyzer->report;
-    $report->{duration_seconds} = 0 + sprintf('%.3f', time - $started);
-    my $content = render($report, $format);
+    $report->{duration_seconds} = 0 + sprintf( '%.3f', time - $started );
+    my $content = render( $report, $format );
     my $fh;
-    if (defined $output) {
-        sysopen($fh, $output, O_WRONLY|O_CREAT|O_EXCL) or die "Cannot create '$output': $!\n";
-    } else {
+    if ( defined $output ) {
+        sysopen( $fh, $output, O_WRONLY | O_CREAT | O_EXCL ) or die "Cannot create '$output': $!\n";
+    }
+    else {
         $fh = \*STDOUT;
     }
     binmode $fh, ':raw:encoding(UTF-8)';
     print {$fh} $content or die "Cannot write report: $!\n";
-    close($fh) or die "Cannot finish report: $!\n" if defined $output;
+    close($fh)           or die "Cannot finish report: $!\n" if defined $output;
 };
 if ($follow) {
     $| = 1;
     my $stop = 0;
     local $SIG{INT} = local $SIG{TERM} = sub { $stop = 1 };
-    follow_file($paths[0], $ingest, $snapshot, \$stop, $interval);
-} else {
+    follow_file( $paths[0], $ingest, $snapshot, \$stop, $interval );
+}
+else {
     for my $path (@paths) {
         warn "Reading $path\n" if $progress;
-        my $fh;
-        if ($path eq '-') { $fh = \*STDIN; binmode $fh, ':raw' }
-        else { open $fh, '<:raw', $path or die "Cannot open '$path': $!\n" }
-        while (1) {
-            $! = 0;
-            my $line = <$fh>;
-            unless (defined $line) { die "Cannot read '$path': $!\n" if $!; last }
-            $ingest->($line);
-        }
-        close($fh) or die "Cannot close '$path': $!\n" unless $path eq '-';
+        read_input( $path, $ingest );
     }
     $snapshot->();
     warn "Processed $lines lines\n" if $progress;
+}
+
+sub read_input {
+    my ( $path, $on_line ) = @_;
+    my $fh;
+    if ( $path eq '-' ) { $fh = \*STDIN; binmode $fh, ':raw' }
+    else                { open $fh, '<:raw', $path or die "Cannot open '$path': $!\n" }
+    while (1) {
+
+        # readline returns undef for both EOF and a read error. Clear errno first.
+        $! = 0;
+        my $line = <$fh>;
+        unless ( defined $line ) { die "Cannot read '$path': $!\n" if $!; last }
+        $on_line->($line);
+    }
+    close($fh) or die "Cannot close '$path': $!\n" unless $path eq '-';
 }
