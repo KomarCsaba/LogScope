@@ -46,6 +46,8 @@ sub sections {
 
 sub csv_field {
     my ($value) = @_;
+    # Some spreadsheet importers trim leading whitespace or fold full-width operators.
+    $value = "'$value" if $value =~ /\A(?:[\t\r\n]|[\p{Space}\p{Cf}]*[=+\@\x2d\x{ff1d}\x{ff0b}\x{ff0d}\x{ff20}])/;
     $value =~ s/"/""/g;
     return qq{"$value"};
 }

@@ -1,0 +1,15 @@
+/local/
+/cover_db/
+/blib/
+/LogScope.zip
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+/reports/
+/traffic.csv
+/traffic.json
+/report.csv
+/report.json
+/nytprof.out
+

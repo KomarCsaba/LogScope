@@ -37,6 +37,8 @@ Run `perl bin/logscope --help` for all options. Terminal output shows hours with
 
 ### How to interpret a report
 
+CSV export prefixes formula-like cells with an apostrophe before applying CSV quoting. For example, a logged target of `=1+1` appears as `'=1+1` in the CSV data. Use JSON when you need the exact original target for further analysis.
+
 | Measurement | Definition |
 | --- | --- |
 | Request count | Parsed lines that pass the inclusive UTC date range and case-sensitive method filter. Lines read = requests + filtered + malformed. |
@@ -64,5 +66,28 @@ Temporary disk usage grows with distinct clients, targets, and occupied IP-secon
 
 ## Tests
 
+The scale test streams 120,000 generated entries through the analyser, checks exact totals for 4,096 clients, and takes six cumulative reports. Additional regression cases cover 256 KiB fields, UTF-8 output, CSV formula prefixes, fractional-hour offsets, and successive follow snapshots.
+
 `prove -lr t` runs the Test2::V0 suite. It covers parsing, UTC date boundaries, malformed records, filtering, stable rankings, overlapping burst windows, threshold equality, partial writes, truncation, Unix rotation, and CLI exports. The GitHub Actions workflow runs the same command on Ubuntu for pushes and pull requests.
+
+## Follow-mode performance baseline
+
+Run `perl bench/follow-baseline.pl` to reproduce the workload. An optional positive argument sets the entry count. The script generates a temporary Combined Format file with 100 requests per logged second, 4,096 rotating clients, and 1,000 request targets. It streams that file through the analyser and renders a cumulative text report every 20,000 entries and at EOF.
+
+One Windows run using Strawberry Perl 5.42.3 and SQLite 3.51.1 processed **120,000 requests in 6.799 seconds**. The Perl process peaked at **33,976,320 bytes (32.40 MiB)** of resident memory. The final main SQLite file occupied **2,899,968 bytes (2.77 MiB)**.
+
+| Cumulative requests | Report calculation and rendering | Main SQLite file |
+| ---: | ---: | ---: |
+| 20,000 | 42 ms | 589,824 bytes |
+| 40,000 | 78 ms | 1,036,288 bytes |
+| 60,000 | 96 ms | 1,531,904 bytes |
+| 80,000 | 143 ms | 1,966,080 bytes |
+| 100,000 | 179 ms | 2,445,312 bytes |
+| 120,000 | 190 ms | 2,899,968 bytes |
+
+Elapsed time covers analyser startup, file reads, parsing, aggregation, and the six reports. Fixture generation, follow polling, and terminal writes are outside the timer. Memory is the OS-reported process lifetime high-water mark, including fixture generation. The script reads peak working set on Windows and `VmHWM` on Linux, and emits JSON null where unavailable. Database sizes are physical main-file lengths at each checkpoint and exclude journals and SQLite scratch files. The increasing snapshot cost is the baseline for evaluating retention or incremental burst calculations. The test checks counts without enforcing machine-specific timing thresholds.
+
+## License
+
+[MIT](LICENSE)
 
