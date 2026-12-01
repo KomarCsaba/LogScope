@@ -46,7 +46,7 @@ sub sections {
 
 sub csv_field {
     my ($value) = @_;
-    # Some spreadsheet importers trim leading whitespace or fold full-width operators.
+    # Egyes táblázatkezelők levágják a kezdő térközöket, vagy a teljes szélességű műveleti jeleket is képletkezdetként értelmezik.
     $value = "'$value" if $value =~ /\A(?:[\t\r\n]|[\p{Space}\p{Cf}]*[=+\@\x2d\x{ff1d}\x{ff0b}\x{ff0d}\x{ff20}])/;
     $value =~ s/"/""/g;
     return qq{"$value"};
@@ -87,7 +87,7 @@ sub _render_text {
         $out .= "  (none)\n" unless @rows;
         for my $row (@rows) {
 
-            # Request targets may contain terminal control characters.
+            # A kérés célja a terminál működését befolyásoló vezérlőkaraktereket is tartalmazhat.
             ( my $label = $row->{label} ) =~ s/[\x00-\x1f\x7f-\x9f]/?/g;
             $out .= sprintf( "  %8d  %s\n", $row->{count}, $label );
         }

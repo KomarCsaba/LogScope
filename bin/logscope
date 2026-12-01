@@ -128,7 +128,7 @@ sub read_input {
     else                { open $fh, '<:raw', $path or die "Cannot open '$path': $!\n" }
     while (1) {
 
-        # readline returns undef for both EOF and a read error. Clear errno first.
+        # A readline fájlvégnél és olvasási hibánál is undef értéket ad. A kettőt a hívás előtt nullázott errno különbözteti meg.
         $! = 0;
         my $line = <$fh>;
         unless ( defined $line ) { die "Cannot read '$path': $!\n" if $!; last }

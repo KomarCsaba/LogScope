@@ -19,7 +19,7 @@ my ( $stop, @lines );
 local $SIG{ALRM} = sub { die 'follower timeout' };
 alarm 10;
 
-# Each snapshot triggers the next writer action, so the test needs no timing guesses.
+# Minden jelentés után a teszt indítja a következő írást, így a lépések sorrendje nem függ a futás sebességétől.
 follow_file(
     $path,
     sub { push @lines, $_[0] },

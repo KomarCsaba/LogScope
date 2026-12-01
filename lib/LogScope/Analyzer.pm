@@ -22,7 +22,7 @@ sub new {
         }
     );
 
-    # Distinct IPs, URLs, and time buckets can outgrow RAM on long runs.
+    # Hosszú futásnál az IP-címek, URL-ek és időablakonkénti adatok már nem feltétlenül férnek el a memóriában.
     $db->do('PRAGMA temp_store = FILE');
     $db->do('PRAGMA cache_size = -8192');
     $db->do(
@@ -93,7 +93,7 @@ sub ingest {
     $updates->{urls}->execute( $request->{url}, $status >= 500                         ? 1 : 0 );
     $updates->{seconds}->execute( @$request{qw(ip epoch)} );
 
-    # Batch writes to limit transaction size without committing every request.
+    # A kötegelt írás korlátozza a tranzakciók méretét, így nem kell minden kérés után commitot végezni.
     if ( $totals->{requests} % 10000 == 0 ) {
         $self->{db}->commit;
         $self->{db}->begin_work;

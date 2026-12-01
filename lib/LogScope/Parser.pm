@@ -9,7 +9,7 @@ our @EXPORT_OK = qw(parse_line valid_date);
 my %month;
 @month{qw(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec)} = 0 .. 11;
 
-# A backslash consumes the following character, including a quote inside a field.
+# A fordított perjel és az utána álló karakter egy egység. Így a mezőn belüli védett idézőjel sem zárja le a mezőt.
 my $quoted = qr/(?:[^"\\\r\n]++|\\[^\r\n])*/;
 
 sub valid_date {
@@ -28,19 +28,19 @@ sub _utc_epoch {
     my $epoch = eval { timegm( $sec, $min, $hour, $day, $month{$mon}, $year ) };
     return unless defined $epoch;
 
-    # timegm interprets the wall clock as UTC. Subtract the logged offset to recover the instant.
+    # A timegm UTC-ként értelmezi a helyi időt, ezért a naplózott időeltolás levonásával kapjuk meg a kérés tényleges időpontját.
     $epoch -= ( $sign eq '+' ? 1 : -1 ) * ( $oh * 3600 + $om * 60 );
     return $epoch;
 }
 
-# Return a normalised request record, or undef for a malformed log entry.
+# Érvényes sorból egységes kérésrekordot készít, hibás sornál undef értéket ad vissza.
 sub parse_line {
     my ($line) = @_;
     my ( $ip, $timestamp, $request, $status, $bytes, $referer, $agent ) = $line =~ m{
-            \A(\S+) [ ] \S+ [ ] \S+ [ ]       # client, ident, authenticated user
-            \[([^\]]+)\] [ ] "($quoted)" [ ]  # timestamp and request line
-            ([1-5]\d\d) [ ] (-|\d+) [ ]       # HTTP status and response bytes
-            "($quoted)" [ ] "($quoted)"       # referer and user agent
+            \A(\S+) [ ] \S+ [ ] \S+ [ ]       # kliens címe, ident-azonosító, hitelesített felhasználó
+            \[([^\]]+)\] [ ] "($quoted)" [ ]  # időbélyeg és HTTP-kéréssor
+            ([1-5]\d\d) [ ] (-|\d+) [ ]       # HTTP-állapotkód és a válasz mérete bájtban
+            "($quoted)" [ ] "($quoted)"       # hivatkozó oldal és a kliens User-Agent mezője
             \r?\n?\z
         }x or return;
     my ( $method, $url ) =

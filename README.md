@@ -1,10 +1,12 @@
 # LogScope
 
-LogScope is a Perl command-line tool for investigating Apache and Nginx access logs in Combined Log Format. It ranks request targets and clients, counts errors and response bytes, and finds IPs with sustained volume, repeated access denials, or short bursts of activity. Each alert reports an observed count for investigation.
+[English documentation](README.en.md)
 
-## Try the sample
+A LogScope Perlben írt parancssori eszköz Apache és Nginx hozzáférési naplók elemzésére. A Combined Log Format sorait olvassa. Megmutatja, mely címeket kérik a legtöbbször, mely végpontokon keletkezik szerverhiba, és mely IP-címekről érkezik rövid idő alatt sok kérés. A jelentésben minden jelzés mellett ott a megfigyelt kérések száma.
 
-Use Perl 5.20 or newer with `cpanm` available. From the project root, install the dependencies and run the demo. On Windows, Strawberry Perl provides a native Perl environment.
+## Gyors kezdés
+
+A futtatáshoz legalább Perl 5.20 és a függőségek telepítéséhez `cpanm` szükséges. Windowson a Strawberry Perl használható. A projekt gyökérkönyvtárában futtasd a következő parancsokat:
 
 ```sh
 cpanm --installdeps --with-develop .
@@ -12,82 +14,88 @@ perl bin/logscope --input sample_data/access.log --auth-threshold 3 --burst-thre
 prove -lr t
 ```
 
-The sample contains nine lines. Eight requests from three IPs transfer 3,148 bytes. One malformed line is skipped. Two requests to `/checkout` return 5xx responses. The demo flags `198.51.100.8` for three denied login requests within six seconds. The auth and burst rules both match those same requests.
+A mintanapló kilenc sorából nyolc érvényes. A három kliensnek küldött válaszok összesen 3148 bájtot tesznek ki. A jelentésben a `/checkout` két szerverhibával szerepel. A `198.51.100.8` címről három elutasított bejelentkezési kérés érkezett öt másodperc különbséggel az első és az utolsó között. Ugyanez a három kérés mindkét beállított jelzési küszöböt eléri.
 
-## Usage
+## Használat
 
 ```sh
-# Rank endpoints across rotated files. Quoted wildcards work on Windows too.
+# A húsz leggyakoribb találat az összes illeszkedő napló alapján.
+# Az idézőjelek közé tett fájlminta Windowson is használható.
 perl bin/logscope --input "logs/*.log" --top 20 --progress
 
-# Count POST requests during one UTC day and write a new JSON file
+# Egy adott UTC-nap POST kéréseinek mentése új JSON-fájlba.
 perl bin/logscope --input sample_data/access.log --from 2026-12-01 --to 2026-12-01 --method POST --format json --output traffic.json
 
-# Export a CSV with section, label, and value columns
+# Exportálás CSV-be a section, label és value oszlopokkal.
 perl bin/logscope --input sample_data/access.log --format csv --output traffic.csv
 
-# Read a pipeline on systems with gzip
+# Tömörített napló feldolgozása a szabványos bemenetről, ha elérhető a gzip.
 gzip -dc access.log.1.gz | perl bin/logscope --input - --top 5
 
-# Read the existing file, then display changed cumulative snapshots until Ctrl+C
+# A meglévő sorok feldolgozása, majd a fájl követése. Leállítás: Ctrl+C.
 perl bin/logscope --input /var/log/nginx/access.log --follow --interval 5
 ```
 
-Run `perl bin/logscope --help` for all options. Terminal output shows hours with traffic. JSON and CSV include all 24 UTC hour-of-day buckets. Progress messages go to stderr so stdout can be piped into other tools. Report files are created exclusively to protect existing files.
+Az összes kapcsolót a `perl bin/logscope --help` listázza. A terminálon csak azok az órák jelennek meg, amelyekben volt forgalom. A JSON- és a CSV-jelentés mind a 24 UTC-órát tartalmazza. A feldolgozás állapotáról szóló üzenetek a szabványos hibakimenetre kerülnek, így a jelentés továbbadható egy másik programnak. A `--output` új fájlt hoz létre. Ha a megadott név már foglalt, a program hibát jelez.
 
-### How to interpret a report
+### A jelentés értelmezése
 
-CSV export prefixes formula-like cells with an apostrophe before applying CSV quoting. For example, a logged target of `=1+1` appears as `'=1+1` in the CSV data. Use JSON when you need the exact original target for further analysis.
-
-| Measurement | Definition |
+| Mutató | Számítás |
 | --- | --- |
-| Request count | Parsed lines that pass the inclusive UTC date range and case-sensitive method filter. Lines read = requests + filtered + malformed. |
-| Request target | Includes the query string as logged. Different query strings rank separately. |
-| Response bytes | Logged response size. A dash contributes zero bytes. |
-| Error counts | 400-499 are client errors and 500-599 are server errors. The error URL ranking counts only server errors. |
-| Request volume | More than `--request-threshold` matched requests from an IP across all inputs. Default 1,000. |
-| Repeated denial | At least `--auth-threshold` combined 401 and 403 responses from an IP. Default 5. |
-| Burst | At least `--burst-threshold` requests within any `--window` consecutive seconds for one IP. Defaults are 100 requests in 60 seconds. Each IP appears once with its highest count. |
+| Kérések száma | A dátum- és metódusszűrőnek megfelelő érvényes sorok száma. A dátumtartomány mindkét széle beleszámít, a metódusnál a kis- és nagybetűk különböznek. Beolvasott sorok = figyelembe vett kérések + kiszűrt sorok + hibás sorok. |
+| Kérés célja | A naplóban szereplő cél a lekérdezési paraméterekkel együtt. A `/items?page=1` és a `/items?page=2` külön sorban szerepel. |
+| Adatforgalom | A naplózott válaszméretek összege bájtban. A méret helyén álló kötőjel nullának számít. |
+| Hibák | A 400–499 közötti állapotkód klienshibát, az 500–599 közötti szerverhibát jelöl. A hibás URL-ek rangsorába csak a szerverhibák számítanak bele. |
+| Nagy forgalmú IP-cím | Az összes bemenetet együtt véve a kérésszám meghaladja a `--request-threshold` értékét. Az alapérték 1000, így az első jelzés 1001 kérésnél jelenik meg. |
+| Ismételt elutasítás | Egy IP-cím legalább `--auth-threshold` alkalommal kapott 401-es vagy 403-as választ. A két kód együtt számít. Az alapérték 5. |
+| Rövid forgalmi csúcs | Egy IP-címről bármely `--window` másodperces időablakban legalább `--burst-threshold` kérés érkezett. Alapértelmezésben ez 100 kérés 60 másodperc alatt. Címenként a legnagyobb érték jelenik meg. |
 
-Rankings show up to `--top` rows per section. Equal counts are ordered by label. The parser accepts numeric IPv4 and IPv6 clients, normalises equivalent IPv6 spellings, and handles escaped characters in quoted fields. It expects a method, request target and HTTP version. Placeholders for an entire request, custom log formats, and invalid dates count as malformed. Input text is decoded as UTF-8 with replacement for invalid bytes. Standard Combined Format contains no latency measurement.
+A rangsorok szakaszonként legfeljebb `--top` találatot tartalmaznak. Holtversenynél a címke szerinti sorrend dönt. CSV-exportnál a program aposztrófot tesz a képletként értelmezhető cellák elé. Például az `=1+1` cél a CSV-ben `'=1+1` alakban szerepel. Ha a pontos eredeti szövegre van szükséged, használd a JSON-exportot.
 
-## Implementation
+## Eligazodás a kódban
 
-To follow one request through the code, start with the first `/login` entry in the sample. `parse_line` converts its `01:00:00 +0100` timestamp to midnight UTC. `ingest` counts the 401 response for both the client and the URL. When `report` runs, `activity_report` groups that entry with the next two login attempts. `render` displays the resulting counts.
+A feldolgozást a mintanapló első `/login` sorától érdemes követni. A `parse_line` az `01:00:00 +0100` időpontot UTC szerinti éjfélre váltja. Az `ingest` frissíti az URL és a kliens kérésszámlálóját, a 401-es válasz miatt pedig a kliens elutasításszámlálóját is. Jelentéskészítéskor az `activity_report` ezt a kérést a következő két bejelentkezési kísérlettel együtt értékeli. A `render` állítja elő a kiválasztott kimeneti formátumot.
 
-- `bin/logscope` validates arguments, streams input, applies output options, and coordinates the modules.
-- `Parser.pm` validates each entry and uses its numeric time-zone offset to compute the request instant.
-- `Analyzer.pm` keeps fixed-size summary and hourly counters in Perl. Prepared SQLite statements maintain per-IP, per-target, and per-IP-per-second counts in a temporary directory.
-- `Security.pm` calculates exact rolling counts over sorted second buckets. An event precisely 60 seconds before the end of a 60-second window is excluded. File order does not affect the result.
-- `Reporter.pm` renders the same report as text, JSON, or CSV.
-- `Follower.pm` polls a regular file, buffers unfinished lines, drains the old file on rename-based rotation, and checks previously read bytes to detect truncation.
+| Fájl | Feladat |
+| --- | --- |
+| [bin/logscope](bin/logscope) | Ellenőrzi a parancssori argumentumokat, olvassa a bemenetet, és összehangolja a feldolgozást és a jelentés kiírását. |
+| [Parser.pm](lib/LogScope/Parser.pm) | Ellenőrzi a naplósort, és a naplózott időeltolásból kiszámítja az UTC-időpontot. IPv4- és IPv6-címeket fogad el, az egyenértékű IPv6-alakokat egységesíti, és kezeli az idézőjeles mezőkben a fordított perjellel védett karaktereket. |
+| [Analyzer.pm](lib/LogScope/Analyzer.pm) | Memóriában tartja az összesített és az óránkénti számlálókat. Az IP-címenkénti, a kérési célonkénti és az IP-címenként másodpercre bontott darabszámokat előkészített SQL-utasításokkal frissíti egy ideiglenes SQLite-adatbázisban. |
+| [Security.pm](lib/LogScope/Security.pm) | IP-címenként számolja a gördülő időablakba eső kéréseket. Egy 60 másodperces ablakból a záró időpontnál pontosan 60 másodperccel korábbi esemény már kimarad. Az eredmény független a fájlok sorrendjétől. |
+| [Reporter.pm](lib/LogScope/Reporter.pm) | Az összesítésekből terminálon olvasható szöveget, JSON-t vagy CSV-t készít. |
+| [Follower.pm](lib/LogScope/Follower.pm) | Követi a fájl változásait. A félbemaradt sorokat megőrzi a következő olvasásig. Átnevezéses naplórotációkor végigolvassa a régi fájlt, a csonkolást pedig a korábban olvasott bájtok ellenőrzésével érzékeli. |
 
-Temporary disk usage grows with distinct clients, targets, and occupied IP-second buckets. Exact bursts require retaining those buckets for the run, including in follow mode. Memory use also depends on the longest input line and requested result size. Each follow snapshot reruns the rankings over the accumulated data. Unix-style rename rotation uses device and inode identity. Polling can miss writes made after an old file has been drained, or a truncate-and-rewrite that reproduces the same trailing bytes.
+A feldolgozó HTTP-metódust, kérési célt és HTTP-verziót vár. A teljes kérés helyén álló kötőjel, az érvénytelen dátum vagy az eltérő naplóformátum hibás sornak számít. A bemenetet UTF-8-ként olvassa, az érvénytelen bájtsorozatokat helyettesítő karakterrel jelöli. A szabványos Combined Log Format nem tartalmaz válaszidőt.
 
-## Tests
+### A követési mód korlátai
 
-The scale test streams 120,000 generated entries through the analyser, checks exact totals for 4,096 clients, and takes six cumulative reports. Additional regression cases cover 256 KiB fields, UTF-8 output, CSV formula prefixes, fractional-hour offsets, and successive follow snapshots.
+A `--follow` minden jelentésben a futás kezdete óta beolvasott kéréseket összesíti. A korábbi csúcs ezért akkor is látható, amikor az érintett kliens már nem küld kéréseket. Az ideiglenes adatbázis mérete az egyedi kliensek, a kérési célok és a forgalmat tartalmazó IP-cím–másodperc párok számával nő. A memóriaigényt a leghosszabb bemeneti sor és a kért rangsor hossza is befolyásolja.
 
-`prove -lr t` runs the Test2::V0 suite. It covers parsing, UTC date boundaries, malformed records, filtering, stable rankings, overlapping burst windows, threshold equality, partial writes, truncation, Unix rotation, and CLI exports. The GitHub Actions workflow runs the same command on Ubuntu for pushes and pull requests.
+Unix alatt az eszközazonosító és az inode alapján ismeri fel a program, hogy átnevezés után új fájl került a régi helyére. Az időszakos ellenőrzés miatt kimaradhat egy írás, ha a régi fájl végigolvasása és az átváltás után érkezik. A csonkolás is észrevétlen maradhat, ha az újraírás az ellenőrzött helyen pontosan ugyanazokat a bájtokat állítja helyre.
 
-## Follow-mode performance baseline
+## Tesztek
 
-Run `perl bench/follow-baseline.pl` to reproduce the workload. An optional positive argument sets the entry count. The script generates a temporary Combined Format file with 100 requests per logged second, 4,096 rotating clients, and 1,000 request targets. It streams that file through the analyser and renders a cumulative text report every 20,000 entries and at EOF.
+A Test2::V0 tesztcsomagot a `prove -lr t` paranccsal futtathatod. Ugyanezt futtatja a GitHub Actions Ubuntu alatt minden push és pull request esetén. A tesztek többek között az UTC-naphatárokat, a törtórás időeltolásokat, a hibás sorokat, a szűrést, a holtversenyeket, az átfedő időablakokat és a küszöbértékek pontos elérését ellenőrzik. Külön esetek vizsgálják a részleges írást, a csonkolást, a Unix-féle naplórotációt, az egymás utáni jelentéseket, a 256 KiB-os mezőket, az UTF-8-kimenetet és a képletszerű CSV-cellákat.
 
-One Windows run using Strawberry Perl 5.42.3 and SQLite 3.51.1 processed **120,000 requests in 6.799 seconds**. The Perl process peaked at **33,976,320 bytes (32.40 MiB)** of resident memory. The final main SQLite file occupied **2,899,968 bytes (2.77 MiB)**.
+## Teljesítménymérés
 
-| Cumulative requests | Report calculation and rendering | Main SQLite file |
+A `perl bench/follow-baseline.pl` reprodukálja a követési módban használt összesítés és jelentéskészítés terhelését. Pozitív egész argumentummal a bemeneti sorok száma is megadható. A program ideiglenes naplót készít 4096 klienssel, 1000 kérési céllal és naplózott másodpercenként 100 kéréssel. A feldolgozás minden 20 000. sor után és a fájl végén összesített szöveges jelentést készít.
+
+Egy windowsos mérésben Strawberry Perl 5.42.3 és SQLite 3.51.1 mellett **120 000 kérés feldolgozása és hat jelentés elkészítése 6,799 másodpercet** vett igénybe. A folyamat legnagyobb rezidens memóriahasználata **33 976 320 bájt (32,40 MiB)**, a fő SQLite-fájl végső mérete **2 899 968 bájt (2,77 MiB)** volt.
+
+| Feldolgozott kérések | A jelentés kiszámítása és formázása | A fő SQLite-fájl mérete |
 | ---: | ---: | ---: |
-| 20,000 | 42 ms | 589,824 bytes |
-| 40,000 | 78 ms | 1,036,288 bytes |
-| 60,000 | 96 ms | 1,531,904 bytes |
-| 80,000 | 143 ms | 1,966,080 bytes |
-| 100,000 | 179 ms | 2,445,312 bytes |
-| 120,000 | 190 ms | 2,899,968 bytes |
+| 20 000 | 42 ms | 589 824 bájt |
+| 40 000 | 78 ms | 1 036 288 bájt |
+| 60 000 | 96 ms | 1 531 904 bájt |
+| 80 000 | 143 ms | 1 966 080 bájt |
+| 100 000 | 179 ms | 2 445 312 bájt |
+| 120 000 | 190 ms | 2 899 968 bájt |
 
-Elapsed time covers analyser startup, file reads, parsing, aggregation, and the six reports. Fixture generation, follow polling, and terminal writes are outside the timer. Memory is the OS-reported process lifetime high-water mark, including fixture generation. The script reads peak working set on Windows and `VmHWM` on Linux, and emits JSON null where unavailable. Database sizes are physical main-file lengths at each checkpoint and exclude journals and SQLite scratch files. The increasing snapshot cost is the baseline for evaluating retention or incremental burst calculations. The test checks counts without enforcing machine-specific timing thresholds.
+Az időmérés az elemző indítását, a fájl olvasását, a sorok feldolgozását, az összesítést és a jelentések formázását foglalja magában. A tesztnapló előállítása, a fájlváltozások figyelése és a terminálra írás ezen kívül esik. A memóriacsúcs a folyamat teljes élettartamára vonatkozik, így a bemenet előállítását is tartalmazza. A mérőprogram Windowson a csúcsmunkakészletet, Linuxon a `VmHWM` értékét olvassa ki. Ha a mutató nem érhető el, a JSON-ban `null` szerepel.
 
-## License
+A táblázat a fő adatbázisfájl tényleges hosszát mutatja, a tranzakciós napló és az SQLite ideiglenes segédfájljai nélkül. A terhelési teszt a darabszámokat ellenőrzi. A futási idők összehasonlítási alapot adnak, ha később adatmegőrzési korlátot vagy lépésenként frissített csúcsszámítást vezetnél be.
+
+## Licenc
 
 [MIT](LICENSE)
-

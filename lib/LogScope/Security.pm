@@ -21,9 +21,9 @@ sub activity_report {
         );
     }
 
-    # A ten-second window ending at second 12 includes seconds 3 through 12.
-    # RANGE measures elapsed seconds even when buckets are missing. MAX keeps
-    # one peak per client across overlapping windows and unordered input files.
+    # A 12. másodpercnél végződő tízmásodperces ablak a 3. másodperctől a 12.-ig tart, mindkét határt beleértve.
+    # A RANGE az eltelt másodperceket méri akkor is, ha egyes másodpercekhez nincs bejegyzés.
+    # A MAX kliensenként egyetlen csúcsértéket ad az átfedő ablakokból, a bemeneti fájlok sorrendjétől függetlenül.
     my $preceding = int( $opts->{window} ) - 1;
     $alerts{burst} = $db->selectall_arrayref(
         qq{

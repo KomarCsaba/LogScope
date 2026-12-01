@@ -10,7 +10,7 @@ use JSON::PP;
 use LogScope::Analyzer;
 use LogScope::Reporter qw(render);
 
-# Generate before timing. Each repetition of an IP falls in a new second.
+# A bemenetet az időmérés előtt állítjuk elő. Ugyanaz az IP-cím minden ismétlődéskor másik másodpercben szerepel.
 my $entries = shift // 120_000;
 die "Usage: perl bench/follow-baseline.pl [positive entry count]\n"
     if @ARGV || $entries !~ /\A[1-9][0-9]*\z/;

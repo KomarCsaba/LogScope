@@ -14,7 +14,7 @@ sub follow_file {
     while ( !$$stop ) {
         if ($offset) {
 
-            # Check before reading: a truncated file may already have grown past pos.
+            # Olvasás előtt ellenőrzünk, mert a csonkolt fájl időközben újra túlnőhetett az előző olvasási pozíción.
             sysseek( $fh, $offset - length($tail), SEEK_SET ) // die "Cannot seek $path: $!";
             my $check = sysread( $fh, my $anchor, length($tail) );
             die "Cannot read $path: $!" unless defined $check;
@@ -30,7 +30,7 @@ sub follow_file {
             $tail = substr( $tail . $chunk, -64 );
             $partial .= $chunk;
 
-            # Deliver complete lines now. Keep the final fragment for the next read.
+            # A teljes sorokat átadjuk feldolgozásra. A sorvége nélküli részt a következő olvasásig megőrizzük.
             my $start = 0;
             while ( ( my $end = index( $partial, "\n", $start ) ) >= 0 ) {
                 $on_line->( substr( $partial, $start, $end + 1 - $start ) );
@@ -44,7 +44,7 @@ sub follow_file {
             my @live = stat($path);
             if ( @live && ( $open[0] != $live[0] || $open[1] != $live[1] ) ) {
 
-                # Drain the old descriptor to EOF before switching to the new inode.
+                # Rotációkor végigolvassuk a régi fájlt, mielőtt átváltunk az új inode-ra.
                 open my $replacement, '<:raw', $path or next;
                 $fh = $replacement;
                 ( $partial, $tail, $offset ) = ( '', '', 0 );
