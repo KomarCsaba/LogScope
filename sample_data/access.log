@@ -1,0 +1,9 @@
+192.0.2.10 - - [30/Nov/2026:23:59:58 +0000] "GET / HTTP/1.1" 200 384 "-" "LogScope-Demo/1.0"
+198.51.100.8 - - [01/Dec/2026:01:00:00 +0100] "POST /login HTTP/1.1" 401 114 "-" "LogScope-Demo/1.0"
+198.51.100.8 - - [01/Dec/2026:00:00:02 +0000] "POST /login HTTP/1.1" 403 95 "-" "LogScope-Demo/1.0"
+198.51.100.8 - - [01/Dec/2026:00:00:05 +0000] "POST /login HTTP/1.1" 401 114 "-" "LogScope-Demo/1.0"
+2001:db8::7 - - [01/Dec/2026:00:00:08 +0000] "GET /products HTTP/1.1" 200 2048 "-" "LogScope-Demo/1.0"
+192.0.2.10 - - [01/Dec/2026:00:01:10 +0000] "GET /checkout HTTP/1.1" 502 201 "-" "LogScope-Demo/1.0"
+2001:db8::7 - - [01/Dec/2026:00:01:11 +0000] "GET /checkout HTTP/1.1" 503 192 "-" "LogScope-Demo/1.0"
+192.0.2.10 - - [01/Dec/2026:00:02:12 +0000] "GET /favicon.ico HTTP/1.1" 304 - "-" "LogScope-Demo/1.0"
+incomplete sample entry
